@@ -1,0 +1,282 @@
+{
+  "final_k": 4,
+  "kmeans_sweep": [
+    {
+      "k": 2,
+      "inertia": 3728.218940329595,
+      "silhouette": 0.4199240208026478
+    },
+    {
+      "k": 3,
+      "inertia": 2812.95840287088,
+      "silhouette": 0.34637612009444707
+    },
+    {
+      "k": 4,
+      "inertia": 2193.933175025371,
+      "silhouette": 0.3400109580286586
+    },
+    {
+      "k": 5,
+      "inertia": 1781.092127878505,
+      "silhouette": 0.343365279475793
+    },
+    {
+      "k": 6,
+      "inertia": 1502.4758191592905,
+      "silhouette": 0.34402889184152247
+    },
+    {
+      "k": 7,
+      "inertia": 1292.8304309709115,
+      "silhouette": 0.3638109368293153
+    },
+    {
+      "k": 8,
+      "inertia": 1191.4168779480924,
+      "silhouette": 0.33553205184674106
+    }
+  ],
+  "profiles": [
+    {
+      "segment_id": 0,
+      "size": 593,
+      "mean_tenure_months": 23.58347386172007,
+      "mean_hours_per_week": 7.077065767284991,
+      "mean_monthly_recharge_inr": 301.3254637436762,
+      "churn_rate": 0.224283305227656,
+      "segment_name": "Budget Steady"
+    },
+    {
+      "segment_id": 1,
+      "size": 543,
+      "mean_tenure_months": 34.16206261510129,
+      "mean_hours_per_week": 22.238858195211787,
+      "mean_monthly_recharge_inr": 559.7274401473296,
+      "churn_rate": 0.13443830570902393,
+      "segment_name": "Engaged Loyalists"
+    },
+    {
+      "segment_id": 2,
+      "size": 480,
+      "mean_tenure_months": 34.202083333333334,
+      "mean_hours_per_week": 33.638958333333335,
+      "mean_monthly_recharge_inr": 942.3229166666666,
+      "churn_rate": 0.10625,
+      "segment_name": "Premium"
+    },
+    {
+      "segment_id": 3,
+      "size": 784,
+      "mean_tenure_months": 6.316326530612245,
+      "mean_hours_per_week": 14.85076530612245,
+      "mean_monthly_recharge_inr": 513.5076530612245,
+      "churn_rate": 0.3278061224489796,
+      "segment_name": "At-Risk"
+    }
+  ],
+  "hand_assignment": {
+    "input": {
+      "tenure_months": 4.0,
+      "hours_per_week": 15.0,
+      "monthly_recharge_inr": 520.0
+    },
+    "scaled_vector": [
+      -1.2062717123344837,
+      -0.3225807268903117,
+      -0.1428915153519913
+    ],
+    "distances": [
+      {
+        "segment_id": 3,
+        "segment_name": "At-Risk",
+        "distance": 0.1529471858536735
+      },
+      {
+        "segment_id": 0,
+        "segment_name": "Budget Steady",
+        "distance": 1.708266475802958
+      },
+      {
+        "segment_id": 1,
+        "segment_name": "Engaged Loyalists",
+        "distance": 2.09366501097796
+      },
+      {
+        "segment_id": 2,
+        "segment_name": "Premium",
+        "distance": 3.1170353547743073
+      }
+    ],
+    "nearest_segment_id": 3,
+    "nearest_segment_name": "At-Risk",
+    "nearest_distance": 0.1529471858536735,
+    "second_nearest_distance": 1.708266475802958,
+    "kmeans_predict_id": 3,
+    "agrees_with_predict": true
+  },
+  "collinearity": {
+    "matrix": {
+      "hours_watched_per_week": {
+        "hours_watched_per_week": 1.0,
+        "hd_hours_per_week": 0.9788028063238217,
+        "sports_hours_per_week": 0.9469007133701174,
+        "channels_watched": 0.9378396051698829
+      },
+      "hd_hours_per_week": {
+        "hours_watched_per_week": 0.9788028063238217,
+        "hd_hours_per_week": 1.0,
+        "sports_hours_per_week": 0.9266893059580039,
+        "channels_watched": 0.9208447778701108
+      },
+      "sports_hours_per_week": {
+        "hours_watched_per_week": 0.9469007133701174,
+        "hd_hours_per_week": 0.9266893059580039,
+        "sports_hours_per_week": 1.0,
+        "channels_watched": 0.8913728774497703
+      },
+      "channels_watched": {
+        "hours_watched_per_week": 0.9378396051698829,
+        "hd_hours_per_week": 0.9208447778701108,
+        "sports_hours_per_week": 0.8913728774497703,
+        "channels_watched": 1.0
+      }
+    },
+    "pairs": [
+      {
+        "col1": "hours_watched_per_week",
+        "col2": "hd_hours_per_week",
+        "corr": 0.9788028063238217,
+        "abs_gt_0_9": true
+      },
+      {
+        "col1": "hours_watched_per_week",
+        "col2": "sports_hours_per_week",
+        "corr": 0.9469007133701174,
+        "abs_gt_0_9": true
+      },
+      {
+        "col1": "hours_watched_per_week",
+        "col2": "channels_watched",
+        "corr": 0.9378396051698829,
+        "abs_gt_0_9": true
+      },
+      {
+        "col1": "hd_hours_per_week",
+        "col2": "sports_hours_per_week",
+        "corr": 0.9266893059580039,
+        "abs_gt_0_9": true
+      },
+      {
+        "col1": "hd_hours_per_week",
+        "col2": "channels_watched",
+        "corr": 0.9208447778701108,
+        "abs_gt_0_9": true
+      },
+      {
+        "col1": "sports_hours_per_week",
+        "col2": "channels_watched",
+        "corr": 0.8913728774497703,
+        "abs_gt_0_9": false
+      }
+    ],
+    "high_pairs": [
+      {
+        "col1": "hours_watched_per_week",
+        "col2": "hd_hours_per_week",
+        "corr": 0.9788028063238217,
+        "abs_gt_0_9": true
+      },
+      {
+        "col1": "hours_watched_per_week",
+        "col2": "sports_hours_per_week",
+        "corr": 0.9469007133701174,
+        "abs_gt_0_9": true
+      },
+      {
+        "col1": "hours_watched_per_week",
+        "col2": "channels_watched",
+        "corr": 0.9378396051698829,
+        "abs_gt_0_9": true
+      },
+      {
+        "col1": "hd_hours_per_week",
+        "col2": "sports_hours_per_week",
+        "corr": 0.9266893059580039,
+        "abs_gt_0_9": true
+      },
+      {
+        "col1": "hd_hours_per_week",
+        "col2": "channels_watched",
+        "corr": 0.9208447778701108,
+        "abs_gt_0_9": true
+      }
+    ]
+  },
+  "spend": {
+    "n_train": 1508,
+    "n_test": 378,
+    "models": {
+      "LinearRegression": {
+        "best_alpha": null,
+        "cv_r2": 0.9941145199647703,
+        "test_r2": 0.9929951843387629,
+        "test_mae": 20.156735059801715,
+        "test_rmse": 24.701480538036506
+      },
+      "Ridge": {
+        "best_alpha": 0.01,
+        "cv_r2": 0.9941145214761355,
+        "test_r2": 0.9929954387100552,
+        "test_mae": 20.156357101031737,
+        "test_rmse": 24.701032031974652
+      },
+      "Lasso": {
+        "best_alpha": 0.1,
+        "cv_r2": 0.9941211630059918,
+        "test_r2": 0.9930250563326836,
+        "test_mae": 20.113493930121138,
+        "test_rmse": 24.64875460862647
+      }
+    },
+    "lasso_coefs": {
+      "monthly_recharge_inr": 269.5999891850186,
+      "tenure_months": 0.0,
+      "hours_watched_per_week": -0.0,
+      "hd_hours_per_week": 30.980261110443294,
+      "sports_hours_per_week": 23.867187827128575,
+      "channels_watched": 0.0,
+      "support_calls_90d": -0.9309258386384786
+    },
+    "lasso_zero_features": [
+      "tenure_months",
+      "hours_watched_per_week",
+      "channels_watched"
+    ]
+  },
+  "stability": {
+    "lr_coefs": [
+      -5.731494761514327,
+      -1.712163924398629,
+      -4.838557009348142,
+      -7.736449235337249,
+      -4.7334685271529775
+    ],
+    "ridge_coefs": [
+      13.259815780938183,
+      15.553739622954913,
+      13.581189317537557,
+      13.023673462042833,
+      13.786054501393155
+    ],
+    "lr_std_ddof0": 1.9451437152263016,
+    "lr_std_ddof1": 2.1747367866262515,
+    "ridge_std_ddof0": 0.8955216719992637,
+    "ridge_std_ddof1": 1.0012236669573118
+  },
+  "priority": {
+    "n_rows": 15,
+    "sum_revenue_at_risk": 8716.530696338828,
+    "n_churned": 12
+  }
+}
