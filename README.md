@@ -2,9 +2,9 @@
 
 ## Overview
 
-This repository is a small internal tool for the subscriber experience team. It does three jobs. It cleans the subscriber and recharge exports, it predicts who is likely to cancel next month and how much revenue that puts at risk, and it helps the support desk with tickets and policy questions.
+This repo is a small internal tool for a subscriber experience team. It does three things: it cleans the subscriber and recharge exports, it predicts who is likely to cancel next month (and roughly how much revenue that puts at risk), and it helps the support desk deal with tickets and policy questions.
 
-The work is split into four parts and each part reads what the previous one wrote. Part A builds a clean database. Part B trains a churn model on it. Part C groups subscribers into segments and estimates next-cycle spend. Part D covers the language-model side. All data is synthetic and the brand name is only there to frame the problem. Money is in INR.
+The project has four parts, and each one reads what the one before it saved. Part A builds a clean database. Part B trains a churn model on it. Part C groups subscribers into segments and estimates what they will spend next cycle. Part D is the language-model side. All the data is synthetic, and the Tata Play name is only there to give the problem a setting. Money is in INR.
 
 Library versions used: Python 3.11.15, pandas 3.1.1, numpy 2.4.6, scikit-learn 1.9.1, pydantic 2.14.4, langchain-core 1.8.4, chromadb 1.5.9, sentence-transformers 6.3.0, joblib 1.6.0.
 
@@ -31,8 +31,8 @@ Library versions used: Python 3.11.15, pandas 3.1.1, numpy 2.4.6, scikit-learn 1
 17. `python checks/check_d.py`
 
 > **Notes:**
-> - The first run of `python src/d_rag.py` downloads the `all-MiniLM-L6-v2` embedding model once (about 90 MB, requires an internet connection) and caches it locally for later runs.
-> - All language-model calls run offline against `mock_llm.py` by default. Setting `LLM_MODE=live` with `OPENROUTER_API_KEY` in an environment variable switches `llm_client.py` to a real endpoint; never place any key in code, and keep any local key in a `.env` file listed in `.gitignore`.
+> - The first time you run `python src/d_rag.py` it downloads the `all-MiniLM-L6-v2` embedding model (about 90 MB, so you need an internet connection) and caches it for later runs.
+> - By default every language-model call runs offline against `mock_llm.py`. If you set `LLM_MODE=live` and put `OPENROUTER_API_KEY` in an environment variable, `llm_client.py` switches to a real endpoint. Never put a key in the code, and keep any local key in a `.env` file that is listed in `.gitignore`.
 
 ## Part A
 
@@ -119,9 +119,9 @@ Library versions used: Python 3.11.15, pandas 3.1.1, numpy 2.4.6, scikit-learn 1
 | Recharges `status` distribution | success: 11442, failed: 1422, pending: 121 |
 | Total successful recharge amount | INR 6,457,573 |
 
-No missing value was filled in this part. Imputation has to happen inside the Part B pipeline, after the split, so that no test row can influence the values used to fill gaps.
+I did not fill any missing values in this part. Filling gaps happens inside the Part B pipeline, after the split, so nothing from the test rows can leak into the values used to fill them.
 
-The raw recharge file has 366 amounts that are not plain numbers, but only 364 were rebuilt. Two of those rows were exact duplicates and were already dropped in the de-duplication step.
+The raw recharge file had 366 amounts that were not plain numbers, but I only rebuilt 364. The other two were exact duplicate rows and had already been dropped in the de-duplication step.
 
 ### SQL Queries (`data/tataplay.db`)
 
@@ -145,7 +145,7 @@ Pandas `groupby` confirmation (`Premium`): total INR 1,471,199, avg INR 860.35, 
 | Total subscribers with no successful recharge | 76 |
 | Of whom `tenure_months = 0` | 68 |
 
-Why an INNER JOIN hides the 76 (Q2): an INNER JOIN keeps only subscribers who have at least one successful recharge row, so the 76 who never recharged successfully simply disappear, with no error or warning. These are the people the retention team most needs to see.
+Why an INNER JOIN hides the 76 (Q2): an INNER JOIN only keeps subscribers who have at least one successful recharge row, so the 76 who never recharged successfully just vanish, with no error or warning. These are exactly the people the retention team needs to see.
 
 #### Q3 — Subscriber Ranking Within City
 
@@ -168,7 +168,7 @@ Kolkata first four rows:
 | TP00143 | 6,582 | 3 | 2 | 3 |
 | TP01355 | 6,582 | 3 | 2 | 4 |
 
-Top spender per city (Q3): I would use ROW_NUMBER(), because it always gives exactly one row per city. RANK() and DENSE_RANK() return every tied subscriber, so Kolkata would show two "top" spenders.
+Top spender per city (Q3): I would use ROW_NUMBER(), because it always returns exactly one row per city. RANK() and DENSE_RANK() return every tied subscriber, so Kolkata would show two "top" spenders.
 
 #### Q4 — Running Total for `TP00010`
 
@@ -192,13 +192,13 @@ Top spender per city (Q3): I would use ROW_NUMBER(), because it always gives exa
 | Number, category or absent? | A category: 1 if the subscriber cancelled in April 2026, 0 if not. |
 | What does a wrong prediction cost? | Missing a churner costs INR 1,200. A needless offer costs INR 300. |
 
-About 21% of subscribers churn (514 of 2,400), so always predicting "stays" is right about 78% of the time and catches nobody.
+Around 21% of subscribers churn (514 of 2,400). A model that always says "stays" would be right about 78% of the time and still catch nobody, so accuracy alone is not a useful measure here.
 
 - **Feature table:** 12 numeric features and 4 categorical features (`recency_days` missing for 76 subscribers).
 
 ### What each set is for
 
-The training set is where models and preprocessing are fitted. The validation set is where I compare models and choose the alert threshold. The test set is touched once, at the very end, after every choice is frozen.
+The training set is where I fit the models and the preprocessing. The validation set is where I compare models and pick the alert threshold. The test set is only touched once, at the very end, after every choice has been locked in.
 
 | Split | Rows | Churners | Purpose |
 |---|---:|---:|---|
@@ -213,7 +213,7 @@ The training set is where models and preprocessing are fitted. The validation se
 | With leakage (`closure_request_logged`, `next_cycle_recharge_inr`) | None | 0.983 | 0.961 |
 | Clean (16 pre-cutoff features) | `closure_request_logged`, `next_cycle_recharge_inr` | 0.823 | 0.514 |
 
-Two columns, closure_request_logged and next_cycle_recharge_inr, are only recorded after the subscriber has already left or the next cycle has finished. They would not exist when we need to make a prediction. With them the forest scores 0.983 accuracy and 0.961 F1, and without them 0.823 and 0.514, so the high score only shows the model reading the answer. Nobody could ship it.
+Two columns, closure_request_logged and next_cycle_recharge_inr, only get recorded after the subscriber has already left or the next cycle is over, so they would not exist at the time we need to make a prediction. With them the forest scores 0.983 accuracy and 0.961 F1; without them it scores 0.823 and 0.514. The high score just means the model is reading the answer, so nobody could actually use that model.
 
 ### Scaler mean
 
@@ -225,7 +225,7 @@ Two columns, closure_request_logged and next_cycle_recharge_inr, are only record
 | Learned mean `tenure_months` (train scaler) | 22.65 |
 | Full-data mean `tenure_months` | 22.46 |
 
-The scaler learned a tenure mean of 22.65 months from the 1,440 training rows, while the mean over all 2,400 rows is 22.46. They differ because the scaler only sees the training rows, which is what we want.
+The scaler learned a tenure mean of 22.65 months from the 1,440 training rows, while the mean over all 2,400 rows is 22.46. The two numbers differ because the scaler only sees the training rows, and that is what we want.
 
 ### Overfitting
 
@@ -249,7 +249,7 @@ The scaler learned a tenure mean of 22.65 months from the 1,440 training rows, w
 | 9 | 0.944 | 0.468 |
 | 10 | 0.957 | 0.440 |
 
-An unrestricted tree and a default forest both reach 1.000 training accuracy, yet their validation F1 is only about 0.46 and 0.51. In the depth sweep, training accuracy climbs from 0.815 to 0.957 while validation F1 peaks at 0.545 around depth 6 and then falls to 0.440. A greedy tree picks the best split at each step without looking ahead, so given enough depth it keeps carving until the leaves memorise individual subscribers, which is noise that does not repeat on new data.
+An unrestricted tree and a default forest both reach 1.000 training accuracy, but their validation F1 is only about 0.46 and 0.51. In the depth sweep, training accuracy climbs from 0.815 to 0.957, while validation F1 peaks at 0.545 around depth 6 and then drops to 0.440. A tree picks the best split at each step without looking ahead, so if it is allowed to grow deep enough it ends up memorising individual subscribers. That is noise, and it does not repeat on new data.
 
 ### Which model is steadier
 
@@ -258,7 +258,7 @@ An unrestricted tree and a default forest both reach 1.000 training accuracy, ye
 | Logistic Regression | 5 | 25 | `{'clf__C': 100}` | 0.507 | 0.035 |
 | Random Forest | 45 | 225 | `{'clf__max_depth': 8, 'clf__max_features': 5, 'clf__n_estimators': 100}` | 0.439 | 0.061 |
 
-Across the five folds, logistic regression had a CV F1 standard deviation of 0.035 and the forest 0.061. Logistic regression is the steadier one. That matters because a model whose score swings between folds could look good or bad on one split by luck.
+Across the five folds, logistic regression had a CV F1 standard deviation of 0.035 and the forest had 0.061, so logistic regression is the steadier one. This matters because a model whose score jumps around between folds could look good or bad on a single split just by luck.
 
 ### Model choice
 
@@ -306,13 +306,13 @@ Across the five folds, logistic regression had a CV F1 standard deviation of 0.0
 | 0.85 | 377 | 0 | 82 | 21 | 1.000 | 0.204 | 0.339 | 98,400 |
 | 0.90 | 377 | 0 | 91 | 12 | 1.000 | 0.117 | 0.209 | 109,200 |
 
-I picked the random forest, and I picked it on validation cost, not on the test result. At its best threshold of 0.30 it cost INR 53,100 on validation, against INR 56,400 for logistic regression at 0.20. The gap is small and the cost curve is quite flat, so I would not call this a strong win. On the test set the logistic regression happened to be a bit cheaper (INR 51,000 against 54,900), but I did not use that to decide. The forest has better precision and F1. Logistic regression is easier to explain to the retention desk, so it is a sensible fallback if explainability matters more.
+I picked the random forest, and I picked it using validation cost, not the test result. At its best threshold of 0.30 it cost INR 53,100 on validation, against INR 56,400 for logistic regression at 0.20. The gap is small and the cost curve is fairly flat, so I would not call this a strong win. On the test set logistic regression turned out a bit cheaper (INR 51,000 against 54,900), but I did not use that to decide. The forest has better precision and F1. Logistic regression is easier to explain to the retention desk, so it is a sensible fallback if explainability matters more.
 
 ### What the model learned
 
-The forest's most important feature is support_calls_90d (about 0.20). Subscribers who keep phoning support are usually unhappy. recency_days comes next: a long gap since the last successful recharge often means payment trouble or drifting away. tenure_months is third, and newer subscribers leave more often.
+The forest's most important feature is support_calls_90d (about 0.20). Subscribers who keep phoning support are usually unhappy. recency_days comes next: a long gap since the last successful recharge often points to payment trouble or someone drifting away. tenure_months is third, and newer subscribers leave more often.
 
-In logistic regression, support_calls_90d is positive (+1.07), so more calls mean more risk. tenure_months is negative (-0.51), so longer-standing subscribers are safer. n_failed_6m is positive (+0.21), so failed payments push risk up.
+In logistic regression, support_calls_90d has a positive coefficient (+1.07), so more calls mean more risk. tenure_months is negative (-0.51), so longer-standing subscribers are safer. n_failed_6m is positive (+0.21), so failed payments push the risk up.
 
 #### Top-5 Random Forest Feature Importances
 
@@ -336,7 +336,7 @@ In logistic regression, support_calls_90d is positive (+1.07), so more calls mea
 
 #### Single Test-Set Evaluation & Leakage-Free Order
 
-Data usage order: (1) stratified 3-way split held out the 20% test set first, then split the remaining 80% into train (60%) and validation (20%); (2) all imputers, scalers, encoders, and 5-fold cross-validation grid searches were fitted on the training set only; (3) cost-optimal probability thresholds and final model selection were decided on the validation set only; (4) the test set was evaluated once at the end. No imputer, scaler, encoder, grid search, or threshold search ever saw any test rows.
+This is the order I used the data in: (1) a stratified 3-way split, holding out the 20% test set first and then splitting the remaining 80% into train (60%) and validation (20%); (2) all imputers, scalers, encoders and the 5-fold grid searches were fitted on the training set only; (3) the cost-optimal thresholds and the final model choice were decided on the validation set only; (4) the test set was evaluated once, at the end. No imputer, scaler, encoder, grid search or threshold search ever saw a test row.
 
 | Policy / Model | Threshold | TN | FP | FN | TP | Precision | Recall | F1 | Test Cost (INR) |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -362,13 +362,13 @@ Data usage order: (1) stratified 3-way split held out the 20% test set first, th
 | 7 | 1292.8 | 0.364 |
 | 8 | 1191.4 | 0.336 |
 
-Inertia drops sharply up to K=4 and then flattens, which is the elbow. Silhouette is almost flat between K=3 and K=6 (about 0.34), and four segments give names a retention manager can use. I chose K=4. K=2 has the best silhouette (0.420), but two broad groups are too coarse to act on. K=7 gives only a marginal gain in silhouette (0.364 vs. 0.340 at K=4) while creating too many segments for the retention team to act on distinctly.
+Inertia drops sharply up to K=4 and then flattens out, which is the elbow. Silhouette is nearly flat between K=3 and K=6 (about 0.34), and four segments give names a retention manager can actually use, so I chose K=4. K=2 has the best silhouette (0.420), but two broad groups are too coarse to act on. K=7 gives only a small gain in silhouette (0.364 against 0.340 at K=4) and would create too many segments for the retention team to treat differently.
 
-Inertia can only go down as K grows, because extra centroids always sit closer to someone, so K=8 beats K=2 automatically. Silhouette is highest at K=2 because two big groups separate easily. Neither fact picks K on its own, so I weigh both together with how usable the segments are.
+Inertia can only go down as K grows, because an extra centroid always sits closer to somebody, so K=8 beats K=2 automatically. Silhouette is highest at K=2 because two big groups are easy to separate. Neither number picks K on its own, so I weighed both together with how usable the segments are.
 
 ### Segments
 
-Cluster numbers (`segment_id`) are arbitrary unordered labels assigned by K-means; only the profile means and business segment names carry meaning.
+Cluster numbers (`segment_id`) are arbitrary labels assigned by K-means and have no order; only the profile means and the business segment names carry meaning.
 
 | Segment ID | Segment Name | Size | Mean Tenure (mo) | Mean Hours/Wk | Mean Monthly Recharge (INR) | Churn Rate |
 |---:|---|---:|---:|---:|---:|---:|
@@ -377,7 +377,7 @@ Cluster numbers (`segment_id`) are arbitrary unordered labels assigned by K-mean
 | 2 | Premium | 480 | 34.20 | 33.64 | 942.32 | 10.62% |
 | 3 | At-Risk | 784 | 6.32 | 14.85 | 513.51 | 32.78% |
 
-Cluster numbers are only labels and have no order. Segment names and actions:
+Here are the segment names and the action for each:
 
 | Segment | What they look like | Action |
 |---|---|---|
@@ -386,7 +386,7 @@ Cluster numbers are only labels and have no order. Segment names and actions:
 | Premium | Highest recharge, heavy viewers, lowest churn (about 11%) | Priority service and fast technician visits |
 | At-Risk | Newest subscribers, highest churn (about 33%) | Early outreach, auto-renew setup, a starter offer |
 
-A new subscriber with 4 months tenure, 15 hours a week and INR 520 recharge is closest to At-Risk (distance 0.153). The next closest is Budget Steady at 1.708. My hand calculation agrees with kmeans.predict.
+Take a new subscriber with 4 months of tenure, 15 hours a week and an INR 520 recharge. They land closest to At-Risk (distance 0.153), and the next closest is Budget Steady at 1.708. My hand calculation gives the same answer as kmeans.predict.
 
 | Segment ID | Segment Name | Euclidean Distance |
 |---:|---|---:|
@@ -437,7 +437,7 @@ Lasso coefficients (`alpha = 0.1`):
 | `channels_watched` | +0.0000 | Yes |
 | `support_calls_90d` | -0.9309 | No |
 
-Lasso set tenure_months, hours_watched_per_week and channels_watched to exactly zero. The four viewing columns are almost copies of each other (correlations between 0.92 and 0.98), so once one of them is in the model the rest add very little. Lasso's penalty pushes the redundant ones to zero and keeps whichever carries the signal. Which one survives is partly arbitrary, so a zero does not prove the feature is unimportant. tenure_months is not a viewing column, so its zero most likely means the other features already explain next-cycle spend.
+Lasso set tenure_months, hours_watched_per_week and channels_watched to exactly zero. The four viewing columns are almost copies of each other (correlations between 0.89 and 0.98), so once one of them is in the model the rest add very little. Lasso's penalty pushes the redundant ones to zero and keeps whichever carries the signal. Which one survives is partly down to chance, so a zero does not prove a feature is unimportant. tenure_months is not a viewing column, so its zero most likely means the other features already explain next-cycle spend.
 
 Subsample stability (`hours_watched_per_week` coefficient across 5x 80% subsamples):
 
@@ -446,7 +446,7 @@ Subsample stability (`hours_watched_per_week` coefficient across 5x 80% subsampl
 | `LinearRegression` | 1.9451 | 2.1747 |
 | `Ridge(alpha=30)` | 0.8955 | 1.0012 |
 
-Across five random 80% subsamples, the coefficient of hours_watched_per_week for plain linear regression moved with a standard deviation of 1.945, against 0.896 for Ridge (alpha 30). When features are this correlated, a single coefficient is unstable and should not be read as "the effect of hours". Predictions are still fine, since test R2 is 0.993 for all three models. The R2 of about 0.993 is high because monthly_recharge_inr almost equals next-cycle spend. Because the spend model is trained on non-churners only (churned == 0) but used to estimate spend for likely churners in the revenue-at-risk list, those predictions are an extrapolation.
+Across five random 80% subsamples, the hours_watched_per_week coefficient for plain linear regression moved with a standard deviation of 1.945, against 0.896 for Ridge (alpha 30). When features are this correlated, a single coefficient is unstable and should not be read as "the effect of hours". Predictions are still fine, since test R2 is 0.993 for all three models. That R2 of about 0.993 is high mainly because monthly_recharge_inr is almost equal to next-cycle spend. Also, the spend model was trained on non-churners only (churned == 0) but is used to estimate spend for likely churners in the revenue-at-risk list, so those predictions are an extrapolation.
 
 Top-15 revenue at risk (`outputs/retention_priority.csv` — total INR 8,716.53; actual churners: 12 / 15):
 
@@ -468,13 +468,13 @@ Top-15 revenue at risk (`outputs/retention_priority.csv` — total INR 8,716.53;
 | TP00447 | 0.4435 | 1059.25 | 469.76 | At-Risk | 0 |
 | TP02113 | 0.7454 | 621.59 | 463.35 | Engaged Loyalists | 1 |
 
-The priority list is built from test-set subscribers whose outcome is already known, so it illustrates the method and is not a forward-looking evaluation.
+This priority list is built from test-set subscribers whose outcomes are already known. It shows how the method works; it is not a forward-looking evaluation.
 
 ## Part D
 
 ### Client and classifier
 
-The client retries only on a 429, at most three times, waiting 0.05 seconds doubled each time. A 400, 401 or 404 is raised straight away, because retrying a bad request or a wrong address never helps. When the reply stops because of the token limit, the client notes finish_reason "length". Setting LLM_MODE=live makes the same function use the real endpoint, with the key read from the OPENROUTER_API_KEY environment variable and never stored in the code.
+The client retries only on a 429, at most three times, waiting 0.05 seconds and doubling the wait each time. A 400, 401 or 404 is raised straight away, because retrying a bad request or a wrong address never helps. When a reply stops because it hit the token limit, the client records finish_reason "length". Setting LLM_MODE=live makes the same function use the real endpoint, with the key read from the OPENROUTER_API_KEY environment variable and never stored in the code.
 
 | Demonstration | Observed Result |
 |---|---|
@@ -483,7 +483,7 @@ The client retries only on a 429, at most three times, waiting 0.05 seconds doub
 | (c) Stateless single-turn vs multi-turn | Alone: `"I do not know your name."` / With history: `"Your name is Asha."` |
 | (d) 30-call loop rate-limit recovery | `3` rate limits (429) recovered; `33` total `post` calls |
 
-The four checks behaved as expected. A missing Authorization header gave 401 and a wrong address gave 404. With max_tokens set to 3 the reply was cut short and finished with "length". The model has no memory: asked "What is my name?" alone it said it did not know, and when the earlier turn was sent in the same list it answered "Your name is Asha." In a loop of 30 calls, three were rate limited and all three recovered, which took 33 calls to post in total.
+The four checks behaved as expected. A missing Authorization header gave 401 and a wrong address gave 404. With max_tokens set to 3 the reply was cut off and finished with "length". The model has no memory of its own: asked "What is my name?" on its own it said it did not know, but when the earlier turn was sent in the same list it answered "Your name is Asha." In a loop of 30 calls, three were rate limited and all three recovered, which made 33 post calls in total.
 
 | Prompt | Readable Tickets | Valid Labels | Correct | Accuracy | 429s Recovered |
 |---|---:|---:|---:|---:|---:|
@@ -500,9 +500,9 @@ The four checks behaved as expected. A missing Authorization header gave 401 and
 | T0110 | signal | signal | cancellation | Subscriber ID TP00447. I do not want to cancel, but there is no signal since last night. |
 | T0136 | signal | signal | cancellation | Subscriber ID TP02248. I do not want to cancel, but there is no signal since last night. Please help. |
 
-The four tickets the few-shot prompt still gets wrong are T0041, T0094, T0110 and T0136. Each one mentions two intents. T0041 talks about a recharge that went through and a plan move, T0094 about cancelling and a freezing picture, and T0110 and T0136 say "I do not want to cancel, but there is no signal". The mock matches keywords, so negation and a second topic fool it. I would add a few mixed-intent examples to the few-shot set and tell the prompt that the label is what the customer is asking for now, not every topic mentioned.
+The four tickets the few-shot prompt still gets wrong are T0041, T0094, T0110 and T0136. Each of them mentions two intents. T0041 talks about a recharge that went through and a plan move, T0094 about cancelling and a freezing picture, and T0110 and T0136 say "I do not want to cancel, but there is no signal". The mock works on keywords, so negation and a second topic confuse it. To fix this I would add a few mixed-intent examples to the few-shot set and tell the prompt that the label is what the customer is asking for right now, not every topic they mention.
 
-Chain-of-thought prompting is worth its extra tokens when an answer needs several reasoning steps, such as a refund calculation or a conflict between two policies. Here the task is a single-label choice and few-shot examples already reach 97%, so extra reasoning would only add cost.
+Chain-of-thought prompting is worth the extra tokens when an answer needs several reasoning steps, such as a refund calculation or a conflict between two policies. Here the task is a single-label choice and few-shot examples already reach 97%, so extra reasoning would only add cost.
 
 ### Ticket extraction
 
@@ -512,7 +512,7 @@ Chain-of-thought prompting is worth its extra tokens when an answer needs severa
 | `urgency=9` | ValidationError | `urgency` | `less_than_equal` |
 | `category="refund"` | ValidationError | `category` | `literal_error` |
 
-Pydantic converted the string "3" for urgency into the integer 3 with no error. urgency=9 failed on the field urgency with error type less_than_equal, and category="refund" failed on the field category with error type literal_error.
+Pydantic converted the string "3" for urgency into the integer 3 without any error. urgency=9 failed on the field urgency with error type less_than_equal, and category="refund" failed on the field category with error type literal_error.
 
 | Metric | Count |
 |---|---:|
@@ -531,15 +531,15 @@ Pydantic converted the string "3" for urgency into the integer 3 with no error. 
 | Valid JSON breaking schema | Invalid `category` | 10 |
 | **Total first-attempt failures** | | **32** |
 
-Of 150 tickets, 118 were valid on the first attempt, 28 became valid after one retry, and 4 went to manual_review. There were 32 first-attempt failures. Sixteen replies were not valid JSON (12 wrapped in chatty prose and 4 for the unreadable tickets) and 16 were valid JSON that broke the schema (6 with urgency 7 and 10 with a category outside the list). Twenty-three rate-limited responses were recovered. Among the 146 valid records, 31 have wants_refund true and 75 have no subscriber ID.
+Of 150 tickets, 118 were valid on the first attempt, 28 became valid after one retry, and 4 went to manual_review. That makes 32 first-attempt failures: sixteen replies were not valid JSON (12 wrapped in chatty prose and 4 for the unreadable tickets) and sixteen were valid JSON that broke the schema (6 with urgency 7 and 10 with a category outside the list). Twenty-three rate-limited responses were recovered. Among the 146 valid records, 31 have wants_refund true and 75 have no subscriber ID.
 
-The four manual_review tickets contain only "...", so no retry can fix them. In production I would send them to a human queue with the ticket ID and the failure reason, never drop them or guess a record, and watch the manual_review rate. A sudden rise usually means a broken feed or a prompt that has drifted.
+The four manual_review tickets contain only "...", so no retry can fix them. In production I would send them to a human queue with the ticket ID and the failure reason, and I would never drop them or guess a record. I would also watch the manual_review rate, because a sudden rise usually means a broken feed or a prompt that has drifted.
 
 ### RAG and Copilot
 
 #### Retrieval and policy assistant
 
-The five policy files were cut into 13 chunks of 400 characters with a 60 character overlap: cancellation 2, plan change 3, recharge and refund 3, retention offers 3, technical support 2. I used SentenceTransformerEmbeddingFunction with all-MiniLM-L6-v2, a cosine collection, and similarity as 1 minus distance.
+I cut the five policy files into 13 chunks of 400 characters with a 60 character overlap: cancellation 2, plan change 3, recharge and refund 3, retention offers 3, technical support 2. I used SentenceTransformerEmbeddingFunction with all-MiniLM-L6-v2 and a cosine collection, and I took similarity as 1 minus distance.
 
 | Policy File | Chunks (`size=400, overlap=60`) |
 |---|---:|
@@ -550,7 +550,7 @@ The five policy files were cut into 13 chunks of 400 characters with a 60 charac
 | `technical_support_policy.txt` | 2 |
 | **Total** | **13** |
 
-For the 12 answerable questions, the correct file was in the top 3 for all 12 and was the top result for all 12. Top-1 similarity ran from 0.334 to 0.637 (mean 0.514). The four unanswerable questions scored 0.069, -0.047, 0.295 and 0.304. A keyword baseline got only 9 of 12 right at top 1.
+The correct file was in the top 3 for all 12 answerable questions, and it was the top result for all 12. Top-1 similarity ran from 0.334 to 0.637 (mean 0.514). The four unanswerable questions scored 0.069, -0.047, 0.295 and 0.304. A keyword baseline got only 9 of 12 right at top 1.
 
 | Metric | Value |
 |---|---|
@@ -564,24 +564,24 @@ For the 12 answerable questions, the correct file was in the top 3 for all 12 an
 | Unanswerable questions returning exact fallback | 4 / 4 |
 | Distinct ungrounded answers across 16 questions | 1 ("As of my last update, this is usually processed within 3 working days and the fee is typically INR 500.") |
 
-Embeddings match meaning, so "top-up money deducted" finds the refund policy even though the two share few words, while the keyword baseline needs the same words to appear. The unanswerable question closest to passing as answerable is the roaming one (0.304). It sounds like a service question and uses app and mobile wording, but no policy covers it.
+Embeddings match on meaning, so "top-up money deducted" finds the refund policy even though the two share very few words, whereas the keyword baseline needs the same words to appear. The unanswerable question that comes closest to looking answerable is the roaming one (0.304). It sounds like a service question and uses app and mobile wording, but no policy covers it.
 
-The rejection threshold is 0.319, the midpoint between 0.304 and 0.334. That window is only 0.030 wide, so the margin is thin. A different embedding build could push a borderline question across it. Nothing flipped in my run.
+The rejection threshold is 0.319, the midpoint between 0.304 and 0.334. That window is only 0.030 wide, so the margin is thin, and a different embedding build could push a borderline question across it. Nothing flipped in my run.
 
-With the grounded prompt, all 12 answerable questions returned an answer containing the expected fact, and all 4 unanswerable ones got the fallback sentence. With the ungrounded prompt, every question got the same confident invented answer.
+With the grounded prompt, all 12 answerable questions returned an answer containing the expected fact, and all 4 unanswerable ones got the fallback sentence. With the ungrounded prompt, every question got the same confident, made-up answer.
 
 | Chunk Config | Total Chunks | Expected Fact in Top-3 Chunks | Grounded Answer Contains Fact |
 |---|---:|---:|---:|
 | `size=400, overlap=60` | 13 | 12 / 12 | 12 / 12 |
 | `size=200, overlap=30` | 25 | 11 / 12 | 8 / 12 |
 
-With 200 character chunks (30 overlap) there were 25 chunks. The expected fact was in the top 3 for 11 of 12 questions, and 8 of 12 grounded answers contained it, against 12 of 12 at 400/60. Smaller chunks more often split a sentence from the fact it states, so the top 3 can hold the right topic without the answer.
+With 200 character chunks (30 overlap) there were 25 chunks. The expected fact was in the top 3 for 11 of 12 questions, and 8 of 12 grounded answers contained it, compared with 12 of 12 at 400/60. Smaller chunks more often split a sentence from the fact it states, so the top 3 can contain the right topic without the actual answer.
 
 #### Retention copilot
 
-All 15 briefs passed Pydantic validation and my consistency checks. Re-scoring with the saved model matched the file exactly (difference 0.0). The split was 14 High and 1 Medium. By action: 4 auto-renew setup call with 7 day grace, 4 loyalty discount of 15 percent, 6 free add-on pack for 2 months, and 1 with no offer. Every brief cites retention_offers_policy.txt.
+All 15 briefs passed Pydantic validation and my consistency checks, and re-scoring with the saved model matched the file exactly (difference 0.0). 14 are High and 1 is Medium. By action: 4 get an auto-renew setup call with a 7 day grace, 4 get a 15 percent loyalty discount, 6 get a free add-on pack for 2 months, and 1 gets no offer. Every brief cites retention_offers_policy.txt.
 
-The rule, checked against each subscriber's own values:
+The rule I used, checked against each subscriber's own values:
 
 | Condition | Offer | Subscribers |
 |---|---|---|
@@ -608,22 +608,22 @@ The rule, checked against each subscriber's own values:
 | TP00447 | 0.4435 | High | 1 | 0 | At-Risk | Offer a free add-on pack for 2 months. | `retention_offers_policy.txt` |
 | TP02113 | 0.7454 | High | 50 | 3 | Engaged Loyalists | Offer an auto-renew setup call and a 7 day grace extension. | `retention_offers_policy.txt` |
 
-TP01015 has a probability of 0.4021, only 0.002 above the High cut-off of 0.40. On another library build it could drop to Medium, which would shift the counts to 13 High, 2 Medium and remove one discount.
+TP01015 has a probability of 0.4021, only 0.002 above the High cut-off of 0.40. On another library build it could drop to Medium, which would make the counts 13 High and 2 Medium and remove one discount.
 
 ## Limitations and Next Steps
 
-All of the data is synthetic and was generated by a script, so the patterns are cleaner than real subscriber data and the scores will not carry over to production.
+All the data is synthetic and comes from a script, so the patterns are cleaner than in real subscriber data and these scores would not carry over to production.
 
-Everything comes from one time window, October 2025 to March 2026, with April as the label. I never tested how the model behaves on a later month.
+Everything comes from a single time window, October 2025 to March 2026, with April as the label. I never tested how the model behaves on a later month.
 
-The language model is a deterministic mock. Its answers follow fixed rules, so the classifier, extraction and brief results say little about how a real hosted model would behave. The LLM_MODE=live switch exists but was never run.
+The language model here is a deterministic mock that answers by fixed rules, so the classifier, extraction and brief results say little about how a real hosted model would behave. The LLM_MODE=live switch exists, but I never ran it.
 
-The top 15 revenue-at-risk list is built from test-set subscribers whose outcomes are already known. It shows the method and is not a forward-looking evaluation.
+The top-15 revenue-at-risk list uses test-set subscribers whose outcomes are already known, so it only demonstrates the method and is not a forward-looking evaluation.
 
-The retrieval threshold has a window of only 0.030 between the highest unanswerable and lowest answerable question, with 16 questions in total. It could easily misfire on new questions.
+The retrieval threshold sits in a window of only 0.030 between the highest unanswerable and the lowest answerable question, and there were just 16 questions in total, so it could easily misfire on new ones.
 
 The Ridge spend model was trained on a different split from the churn model, so some of the 480 test subscribers may have been in its training rows.
 
-The validation cost curve is nearly flat, so choosing the random forest over logistic regression was a weak win. On the test set the logistic regression was slightly cheaper.
+The validation cost curve is nearly flat, so picking the random forest over logistic regression was only a weak win, and on the test set logistic regression was slightly cheaper.
 
-Next steps: run a real hosted model through LLM_MODE=live and compare it with the mock, use a time-based split instead of a random one, build a larger set of policy questions to calibrate the threshold, and track the manual_review rate in production.
+Next steps: run a real hosted model through LLM_MODE=live and compare it with the mock, switch to a time-based split instead of a random one, build a bigger set of policy questions to calibrate the threshold, and keep an eye on the manual_review rate in production.
